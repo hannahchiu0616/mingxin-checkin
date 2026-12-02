@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打卡網站</title>
+<style>
+:root{
+  --bg:#faf7f2; --card:#ffffff; --ink:#2b2622; --muted:#7a7068; --line:#e8e1d8;
+  --accent:#b5651d; --ok:#2e7d4f; --ok-bg:#e3f2e8; --bad:#c0392b; --bad-bg:#fbe5e2;
+  --free:#6b5fb5; --free-bg:#ece9f8; --late:#b7791f; --late-bg:#fdf1dc; --none-bg:#f3efe9;
+  --cov:#3d7ea6; --cov-bg:#e2eff6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1c1916; --card:#262220; --ink:#f0ebe5; --muted:#a59a90; --line:#3a3430;
+    --accent:#e0954f; --ok:#6fcf97; --ok-bg:#1f3a2a; --bad:#ff8a7a; --bad-bg:#4a2420;
+    --free:#b3a8f0; --free-bg:#302b4a; --late:#f0c060; --late-bg:#45381c; --none-bg:#2e2a27;
+    --cov:#8cc4e6; --cov-bg:#1d3442;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1c1916; --card:#262220; --ink:#f0ebe5; --muted:#a59a90; --line:#3a3430;
+  --accent:#e0954f; --ok:#6fcf97; --ok-bg:#1f3a2a; --bad:#ff8a7a; --bad-bg:#4a2420;
+  --free:#b3a8f0; --free-bg:#302b4a; --late:#f0c060; --late-bg:#45381c; --none-bg:#2e2a27;
+  --cov:#8cc4e6; --cov-bg:#1d3442;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:1.6rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button:disabled{opacity:.6;cursor:default}
+select,input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+textarea{width:100%;min-height:120px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat .k{color:var(--muted);font-size:.85rem}
+.stat .v{font-size:1.6rem;font-weight:700}
+.stat .v.money{color:var(--bad)}
+.banner{padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:.92rem}
+.banner.info{background:var(--free-bg);color:var(--free)}
+.banner.err{background:var(--bad-bg);color:var(--bad)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:.85rem}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.money{color:var(--bad);font-weight:700}
+td.zero{color:var(--ok);font-weight:700}
+.grid th,.grid td{padding:3px;text-align:center;border:0}
+.grid th.name,.grid td.name{text-align:left;padding-right:10px;position:sticky;left:0;background:var(--card);z-index:1}
+.c{display:inline-block;width:26px;height:26px;line-height:26px;border-radius:6px;font-size:.78rem;font-weight:700;font-style:normal;text-align:center}
+.c.ok{background:var(--ok-bg);color:var(--ok)}
+.c.miss{background:var(--bad-bg);color:var(--bad)}
+.c.late{background:var(--late-bg);color:var(--late)}
+.c.cov{background:var(--cov-bg);color:var(--cov)}
+.c.free{background:var(--free-bg);color:var(--free)}
+.c.na{background:var(--none-bg);color:var(--muted);opacity:.6;border:1px solid var(--line)}
+.c.now{background:var(--none-bg);color:var(--accent);outline:1px dashed var(--accent);outline-offset:-1px}
+.c.nodata{background:var(--none-bg);color:var(--muted)}
+/* 每月定課的紀錄表：窄一點、每格寫字 */
+.owe-alert{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-weight:700;font-size:1.1rem;text-align:center;line-height:1.5}
+.owe-alert small{display:block;font-size:.8rem;font-weight:500}
+.pay-names button{white-space:normal;line-height:1.3}
+.pay-names button small{display:block;font-size:.75rem;font-weight:700;color:var(--bad)}
+.pay-names button.settled{opacity:.35}
+.pay-names button.settled[aria-pressed="true"]{opacity:1}
+.pay-names button[aria-pressed="true"] small{color:#fff}
+.pay-names button.settled small{color:var(--muted);font-weight:500}
+.sum-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.sum-head h2{margin:0}
+.paid{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+.paid input{width:18px;height:18px;margin:0}
+.paid-ok{color:var(--ok);font-weight:600}
+.grid.mview{width:auto}
+.grid.mview th,.grid.mview td{padding:7px 12px;border-bottom:1px solid var(--line)}
+.grid.mview th.name,.grid.mview td.name{padding-right:28px}
+.mpill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.mpill.ok{background:var(--ok-bg);color:var(--ok)}
+.mpill.miss{background:var(--bad-bg);color:var(--bad)}
+.mpill.now{background:var(--none-bg);color:var(--accent);outline:1px dashed var(--accent);outline-offset:-1px}
+.mpill.na{background:var(--none-bg);color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.85rem;color:var(--muted);margin-top:12px;align-items:center}
+.legend > span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend .c{width:22px;height:22px;line-height:22px;font-size:.72rem;flex:none}
+.month-note{margin:-4px 0 12px}
+a{color:var(--accent)}
+.tabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;padding-top:6px}
+.tabs button{background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 16px;font-weight:600;flex:1;max-width:160px}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+[hidden]{display:none !important}
+.report-btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:700;width:100%;margin-top:14px;font-size:1.05rem}
+.rform{max-width:520px;margin:0 auto}
+.rform input,.rform select{width:100%;font-size:1rem}
+.rform input[type=date]{display:block;max-width:100%;min-height:42px}
+@supports (-webkit-touch-callout: none){input[type=date],input[type=month],input[type=time]{-webkit-appearance:none;appearance:none;line-height:24px;text-align:left;-webkit-min-logical-width:calc(100% - 22px);min-height:42px}}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.row2 > div,.field{min-width:0}
+.field{margin-top:14px}
+.field label,.lbl{display:block;font-weight:600;margin-bottom:4px}
+.hint{color:var(--muted);font-size:.85rem;margin:4px 0 0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--none-bg);border-radius:10px;padding:4px}
+.seg button{background:transparent;color:var(--muted);border:0;border-radius:8px;padding:9px 4px;font-weight:600}
+.seg button[aria-selected="true"]{background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.names button{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 4px;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.names button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.names button.new{grid-column:1/-1;color:var(--muted);font-weight:500;border-style:dashed}
+.names button.new[aria-pressed="true"]{color:#fff}
+#reportNew{margin-top:8px}
+.rlist{margin:0;padding:0;list-style:none}
+.rlist li{padding:8px 0;border-top:1px solid var(--line)}
+.rlist li:first-child{border-top:0}
+.rlist b{display:block}
+.itemsel{display:flex;gap:6px;flex-wrap:wrap}
+.itemsel button{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-weight:600}
+.itemsel button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.mine-item{font-size:.8rem;font-weight:600;margin:10px 0 0}
+.sheet-link{border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:4px 9px;font-size:.85rem;text-decoration:none;white-space:nowrap}
+.task-row{display:flex;gap:8px;align-items:center;margin-top:8px;max-width:420px}
+.task-no{flex:none;width:2em;font-weight:700;color:var(--muted)}
+.task-row input{flex:1;min-width:0}
+.month-row{max-width:520px;flex-wrap:wrap}
+.mine{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.mine span{text-align:center;font-size:.75rem;color:var(--muted)}
+.msg{margin:10px 0 0}
+.msg.ok{color:var(--ok);font-weight:600}
+.msg.err{color:var(--bad);font-weight:600}
+body.on-report .toolbar{display:none}
+body:not(.on-daily) #itemChips{display:none}
+.rules{font-size:.9rem;color:var(--muted);margin:0;padding-left:20px}
+h2{font-size:1.1rem;margin:0 0 12px}
+/* 管理頁 */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chips button{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:600}
+.chips button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.admin-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-head .spacer{flex:1}
+table.edit td{padding:4px;border:0}
+table.edit th{padding:4px}
+table.edit input{width:100%;min-width:110px}
+table.edit{border-collapse:separate;border-spacing:0 3px}
+table.edit tr.grp td{background:var(--free-bg);color:var(--free);font-weight:700;padding:8px 10px;border-radius:8px}
+table.edit tr.grp + tr td{padding-top:6px}
+table.edit tr.alt td{background:var(--none-bg)}
+table.edit tr.alt td:first-child{border-radius:8px 0 0 8px}
+table.edit tr.alt td:last-child{border-radius:0 8px 8px 0}
+table.edit tr.editing td{background:var(--late-bg)}
+/* 成員：一行好幾個人的小卡片 */
+table.edit.cards thead{display:none}
+table.edit.cards tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+table.edit.cards tr{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:10px;padding:2px 4px 2px 2px;background:var(--bg)}
+table.edit.cards tr.editing{border-color:var(--accent);background:var(--late-bg)}
+table.edit.cards td{display:block;padding:0;background:none !important}
+table.edit.cards td:first-child{flex:1;min-width:0}
+table.edit.cards input{min-width:0;border:0;background:transparent;padding:8px}
+table.edit tr.editing input{border-color:var(--accent)}
+table.edit input:disabled{background:transparent;border-color:transparent;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
+.row-act{white-space:nowrap}
+button.sm{padding:4px 9px;font-size:.85rem}
+.edit-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:4px 16px}
+.form-grid input,.form-grid textarea{width:100%}
+.form-grid .wide{grid-column:1/-1}
+/* 基本設定：分區塊、一排最多兩欄、說明放在輸入框下面 */
+.set-group{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.set-group h3{font-size:1rem;margin:0 0 12px;color:var(--accent)}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 28px;max-width:760px}
+.set-field label{display:block;font-weight:600;margin-bottom:6px}
+.set-field input{width:100%;min-height:42px}
+.set-field .hint{margin-top:5px;font-size:.8rem}
+.set-group textarea{width:100%;max-width:760px;line-height:1.7}
+.glist{display:grid;gap:10px}
+.gitem{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.gitem b{font-size:1.05rem}
+.copy{display:flex;gap:6px;margin-top:6px}
+.copy input{flex:1}
+@media (max-width: 700px){
+  .wrap{padding:16px 10px 40px}
+  h1{font-size:1.3rem}
+  .sub{font-size:.82rem;margin-bottom:12px}
+  .card{padding:12px;border-radius:12px}
+  .tabs{gap:0}
+  .tabs button{padding:10px 2px;font-size:.88rem;white-space:nowrap;min-width:0}
+  .stats{grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{padding:10px}
+  .stat .v{font-size:1.15rem}
+  .stat .k{font-size:.72rem}
+  .scroll.tall{max-height:72vh;overflow:auto;margin:0 -12px;padding:0 12px 0 0}
+  .scroll.tall tr:first-child th{position:sticky;top:0;background:var(--card);z-index:2}
+  .scroll.tall tr:first-child th:first-child{left:0;z-index:3}
+  #summaryTable td:first-child,#summaryTable th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+  #summaryTable th,#summaryTable td{padding:7px 8px}
+  .grid th.name,.grid td.name{padding-left:12px}
+  .grid th{font-size:.75rem;line-height:1.2}
+  .c{width:24px;height:24px;line-height:24px;font-size:.72rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">打卡網站</h1>
+  <p class="sub" id="subtitle"></p>
+
+  <div id="banner"></div>
+
+  <!-- ===== 群組頁 ===== -->
+  <div id="groupView" hidden>
+  <div class="card toolbar">
+    <label for="month">月份</label>
+    <select id="month"></select>
+    <span class="itemsel" id="itemChips" hidden></span>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="report">回報專區</button>
+    <button role="tab" data-tab="daily">回報紀錄</button>
+    <button role="tab" data-tab="summary">本月結算</button>
+    <button role="tab" data-tab="admin">管理</button>
+  </nav>
+
+  <section class="panel" data-panel="report" hidden>
+  <form class="card rform" id="reportForm" novalidate autocomplete="off">
+    <div class="seg" id="kindSeg">
+      <button type="button" data-kind="daily">每日回報</button>
+      <button type="button" data-kind="class" id="kindClass">請假回報</button>
+      <button type="button" data-kind="pay" id="kindPay" hidden>繳款回報</button>
+    </div>
+    <div class="field" id="nameField">
+      <span class="lbl">名字</span>
+      <div class="names" id="nameButtons"></div>
+      <input id="reportNew" placeholder="輸入你的名字" maxlength="20" hidden>
+      <div class="owe-alert" id="oweAlert" hidden></div>
+    </div>
+    <!-- 繳款回報：只有管理員登入後看得到 -->
+    <div data-kind-panel="pay" hidden>
+      <p class="hint" style="margin:12px 0 8px">選要記錄的人（可以複選），再按下面的「確認繳款」，「本月結算」的繳交欄會跟著更新。名字下面是還沒繳的金額（含這個月）；變淡的是已繳清或不用繳。記錯了，選變淡的名字再確認，可以取消他最近一次的已繳。</p>
+      <div class="names pay-names" id="payList"></div>
+      <button type="button" class="report-btn" id="payConfirm" disabled>確認繳款</button>
+    </div>
+    <div data-kind-panel="daily">
+      <div class="field" id="itemField" hidden>
+        <span class="lbl">完成了哪幾項（可以複選）</span>
+        <div class="names" id="itemButtons"></div>
+      </div>
+    </div>
+    <div data-kind-panel="class" hidden>
+      <div class="field row2">
+        <div><label for="classFrom" id="classFromLbl">從幾號</label><input type="date" id="classFrom"></div>
+        <div><label for="classTo" id="classToLbl">到幾號</label><input type="date" id="classTo"></div>
+      </div>
+      <div class="field"><label for="classReason">原因（必填）</label><input id="classReason" maxlength="100" placeholder="例如：出差、生病、家裡有事" autocomplete="off"><p class="hint">原因只有管理員看得到。</p></div>
+    </div>
+    <p class="hint" id="reportHint"></p>
+    <button type="submit" class="report-btn" id="reportBtn">已完成 ✅ 送出回報</button>
+    <p class="hint msg" id="reportMsg"></p>
+    <div id="reportMine"></div>
+  </form>
+  <div class="card rform" id="reportList" hidden></div>
+  <p class="hint" style="text-align:center"><a href="#daily">查看大家的回報狀況 →</a></p>
+  </section>
+
+  <section class="panel" data-panel="daily" hidden>
+  <div class="card" id="rulesCard">
+    <h2>規則</h2>
+    <ol class="rules" id="rulesList"></ol>
+  </div>
+  <div class="card">
+    <h2>回報紀錄</h2>
+    <p class="hint month-note" hidden></p>
+    <div class="scroll tall"><table class="grid" id="grid"></table></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  </section>
+
+  <section class="panel" data-panel="summary" hidden>
+  <div class="stats" id="stats"></div>
+  <div class="card" style="margin-top:16px">
+    <div class="sum-head"><h2 id="sumTitle">本月結算</h2><button type="button" class="ghost sm" id="copySum">📋 複製資訊</button></div>
+    <p class="hint" id="sumHint" style="margin:-6px 0 8px">要看以前的月份，改最上面的「月份」。</p>
+    <p class="hint month-note" hidden></p>
+    <div class="scroll tall"><table id="summaryTable"></table></div>
+  </div>
+  </section>
+
+  <section class="panel" data-panel="admin" hidden>
+    <div id="adminPanel" hidden>
+      <div class="card admin-head">
+        <span>已登入：<b id="adminEmail"></b></span><span class="spacer"></span>
+        <a class="sheet-link" id="sheetLink" target="_blank" rel="noopener" hidden title="要有試算表的共用權限才打得開">📊 打開試算表</a>
+        <button type="button" class="ghost sm" id="logoutBtn">登出</button>
+      </div>
+      <div class="chips" id="adminChips"></div>
+      <div class="card" id="adminSec"></div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ===== 總管理（?admin） ===== -->
+  <div id="ownerView" hidden>
+    <div id="ownerPanel" hidden>
+      <div class="card admin-head">
+        <span>總管理：<b id="ownerEmail"></b></span><span class="spacer"></span>
+        <button type="button" class="ghost sm" id="ownerLogout">登出</button>
+      </div>
+      <div class="card">
+        <h2>建立新群組</h2>
+        <button type="button" id="createBtn">建立群組</button>
+        <p class="hint msg" id="createMsg"></p>
+        <div class="form-grid">
+          <div class="field"><label for="newName">群組名稱</label><input id="newName" placeholder="例如：讀書會打卡"></div>
+          <div class="field"><label for="newAdmins">負責人 Email（可以多個，用逗號分開）</label><input id="newAdmins" placeholder="a@gmail.com, b@gmail.com"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>所有群組</h2>
+        <div class="glist" id="groupList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 登入（管理頁和總管理共用） -->
+  <div class="card rform" id="loginCard" hidden>
+    <h2>管理登入</h2>
+    <p class="hint">只有管理員可以修改。輸入管理員名單上的 Email 就能登入。</p>
+    <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" inputmode="email"></div>
+    <button type="button" class="report-btn" id="loginBtn">登入</button>
+    <p class="hint msg" id="loginMsg"></p>
+  </div>
+  <datalist id="memberNames"></datalist>
+</div>
+
+<script>
+/* ===== 後端（Google Apps Script）網址：所有群組共用 ===== */
+const API = "PASTE_NEW_EXEC_URL_HERE";   // 新的 Apps Script 部署網址
+const PARAMS = new URLSearchParams(location.search);
+const G = PARAMS.get("g") || "main";       // 群組代碼（沒帶的話是這個網站的主群組）
+const OWNER_MODE = PARAMS.has("admin");      // 總管理頁
+
+const $ = id => document.getElementById(id);
+const GRACE_MS = 60 * 1000;   // 切換時間後 59 秒內都還算前一天
+const pad = n => String(n).padStart(2, "0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return key(d); };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+const wkOf = d => "日一二三四五六"[fromKey(d).getDay()];
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} },
+};
+
+let DATA = null, SETTINGS = {}, MODEL = null, ROWS = [];
+let MODELS = {}, ITEM = "", pickedItems = [], MVIEW = "", LEGEND = "";   // MVIEW：回報紀錄正在看哪一項每月定課（空白＝看每天的定課）   // 每個打卡項目一個計算模型；ITEM＝目前看哪一項；pickedItems＝回報時勾的項目
+
+/* ---------- 每天的切換時間（預設中午 12:00） ---------- */
+function cutMs() {
+  const m = String(SETTINGS.cutoff || "12:00").match(/(\d{1,2}):(\d{2})/);
+  return m ? (+m[1] * 60 + +m[2]) * 60e3 : 12 * 3600e3;
+}
+const dayOf = t => key(new Date(t - cutMs() - GRACE_MS));                       // 這個時間點的回報算哪一天
+const deadlineOf = d => fromKey(addDays(d, 1)).getTime() + cutMs() + GRACE_MS;  // 那一天最晚幾點前要回報
+const nowDay = () => dayOf(Date.now());
+function cutLabel() {
+  const m = String(SETTINGS.cutoff || "12:00").match(/(\d{1,2}):(\d{2})/) || [, "12", "00"];
+  const h = +m[1];
+  if (h === 12 && m[2] === "00") return "中午 12:00";
+  if (h === 0 && m[2] === "00") return "午夜 12:00";
+  return `${h < 12 ? "上午" : "下午"} ${h % 12 || 12}:${m[2]}`;
+}
+
+// 支援 "2026/11/3 下午 1:23:45"、"2026-11-03 13:23"、"11/3/2026 1:23:45 PM"
+function parseDateTime(s) {
+  if (!s) return null;
+  s = String(s).trim();
+  let y, mo, d, rest, m;
+  if ((m = s.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?(.*)$/))) [, y, mo, d, rest] = m;
+  else if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(.*)$/))) [, mo, d, y, rest] = m;
+  else return null;
+  let h = 0, mi = 0, se = 0;
+  const t = rest.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (t) {
+    h = +t[1]; mi = +t[2]; se = +(t[3] || 0);
+    const pm = /下午|PM|晚上|中午/i.test(rest), am = /上午|AM|早上|凌晨/i.test(rest);
+    if (pm && h < 12) h += 12;
+    if (am && h === 12) h = 0;
+  }
+  return new Date(+y, +mo - 1, +d, h, mi, se);
+}
+function normDate(s) { const p = parseDateTime(s); return p ? key(p) : ""; }
+function normMonth(s) { const m = String(s || "").match(/(\d{4})\D+(\d{1,2})/); return m ? `${m[1]}-${pad(m[2])}` : ""; }
+
+/* ---------- 讀資料 ---------- */
+const lines = rows => (rows || []).map(r => r.map(x => String(x).replace(/[,，\t\n]/g, " ")).join(",")).join("\n");
+function parseLines(text) {
+  return (text || "").split(/\n/).map(l => l.split(",").map(x => x.trim())).filter(p => p[0]);
+}
+function readSettings(d) {
+  const s = d.settings || {}, int = (v, def) => { const n = parseInt(v, 10); return isNaN(n) ? def : n; };
+  return {
+    title: s["名稱"] || "打卡網站", subtitle: s["副標題"] || "", task: s["任務名稱"] || "任務", fineName: s["罰款名稱"] || "罰款",
+    startDate: s["開始計算日"] || "", fine: int(s["每次罰款"], 0), freePerMonth: int(s["每月免死次數"], 0), freeFrom: s["免死從"] || "",
+    cutoff: s["切換時間"] || "12:00", exName: (s["免除名稱"] || "").trim(), exBefore: int(s["免除提前天數"], 0), rules: s["規則說明"] || "",
+    keepMonths: int(s["保留月數"], 0),
+    // 打卡項目：任務名稱用「、」隔開就是好幾項，每項分開算、分開罰
+    items: (s["任務名稱"] || "任務").split(/[、,，\/]+/).map(x => x.trim()).filter(Boolean),
+    // 每月定課：一行一項「名稱|每月幾號前|罰款|從哪天開始算」，例如「痛的參解|5|500|2026-11-06」（開始日可以空白）
+    monthly: String(s["每月定課"] || "").split(/\n/).map(l => l.split("|").map(x => x.trim()))
+      .filter(([n]) => n).map(([name, d, f, st]) => ({ name, day: Math.min(28, Math.max(1, int(d, 5))), fine: int(f, 0), start: normDate(st) })),
+    members: lines(d["成員"]), exemptions: lines(d["免除"]), pauses: lines(d["退出休息"]), overrides: lines(d["手算調整"]),
+  };
+}
+
+/* ---------- 換算每筆回報 ---------- */
+function toRecords(rows) {
+  const recs = [];
+  for (const r of rows) {
+    const raw = String(r[1] || "").trim(), ts = parseDateTime(r[0]);
+    if (!raw || !ts) continue;
+    const tag = (raw.match(/[（(](.*)$/) || [])[1] || "";   // 舊表單的「(重複)」「(練習)」「(遲交)」，括號沒打完整也算
+    if (/重複|練習/.test(tag)) continue;
+    const name = raw.replace(/\s*[（(].*$/, "").trim();
+    let day = dayOf(ts.getTime()), late = false;
+    const claimed = normDate(r[2]);
+    if (/遲交/.test(tag)) { day = addDays(day, -1); late = true; }
+    else if (claimed) {
+      day = claimed;
+      late = !/補登/.test(r[3] || "") && ts.getTime() > deadlineOf(day);   // 管理員補登的不算遲交
+    }
+    recs.push({ name, day, late, dated: !!claimed, ts: ts.getTime(), item: String(r[4] || "").trim() });
+  }
+  return recs;
+}
+
+/* ---------- 建立計算模型 ---------- */
+// item：只算這個打卡項目的回報（只有一個項目時全部都算；沒寫項目的舊回報算第一項）
+function build(recs, s, item) {
+  const current = nowDay();                // 目前還在進行中的那一天
+  const start = normDate(s.startDate);
+  const multi = s.items.length > 1;
+  // 沒寫項目的舊回報算第一項；寫了現在已經刪掉（或改名）的項目，就不算進任何一項
+  const itemOf = r => !multi || !r.item ? s.items[0] : s.items.includes(r.item) ? r.item : null;
+
+  // 同一人同一項兩次送出相隔不到 1 小時 → 當成不小心送了兩次（只看舊表單的紀錄；網站回報有自己的日期）
+  const lastTs = {};
+  recs = recs.slice().sort((a, b) => a.ts - b.ts).filter(r => {
+    const k = r.name + "|" + itemOf(r);
+    const dup = !r.dated && lastTs[k] && r.ts - lastTs[k] < 3600e3;
+    lastTs[k] = r.ts;
+    return !dup;
+  });
+  const byName = {};
+  for (const r of recs) {
+    const p = byName[r.name] ||= { days: {}, first: r.day };
+    if (r.day < p.first) p.first = r.day;   // 第一次回報（任何項目都算）
+    if (item && itemOf(r) !== item) continue;
+    const prev = p.days[r.day];
+    if (!prev || (prev === "late" && !r.late)) p.days[r.day] = r.late ? "late" : "ok";
+  }
+
+  // 成員可以寫好幾行：名字,加入日期,結束日期 → 每行是一段計算期間
+  const byMember = new Map();
+  for (const [n, j, e] of parseLines(s.members)) {
+    if (!byMember.has(n)) byMember.set(n, { name: n, periods: [] });
+    byMember.get(n).periods.push({ from: normDate(j), to: normDate(e) });
+  }
+  const members = [...byMember.values()];
+  // 沒填加入日期的人，從第一次回報那天開始算；從來沒回報過的先不計算
+  for (const m of members) for (const p of m.periods) if (!p.from && byName[m.name]) p.from = byName[m.name].first;
+  const never = members.filter(m => m.periods.every(p => !p.from) && !byName[m.name]).map(m => m.name);
+  for (const m of members) if (never.includes(m.name)) m.periods = [{ from: "9999-12-31", to: "" }];
+  // 回報出現新名字 → 自動加成成員
+  const listed = new Set(members.map(m => m.name));
+  for (const n of Object.keys(byName)) if (!listed.has(n)) members.push({ name: n, periods: [{ from: byName[n].first, to: "" }], auto: true });
+  for (const m of members) m.join = m.periods.map(p => p.from).sort()[0] || "";
+
+  // 舊表單紀錄裡某天幾乎沒人回報 → 那段資料被刪掉了，標成「沒有資料」（網站回報開始之後不適用）
+  const perDay = {};
+  for (const r of recs) perDay[r.day] = (perDay[r.day] || 0) + 1;
+  const webStart = recs.filter(r => r.dated).map(r => r.day).sort()[0] || current;
+  const hasHistory = recs.some(r => !r.dated);
+  const minPerDay = Math.max(3, Math.round(members.length * 0.25));
+  const noData = day => hasHistory && day < webStart && (perDay[day] || 0) < minPerDay;
+
+  const ex = parseLines(s.exemptions).map(([n, a, b]) => {
+    const st = normDate(a), en = normDate(b) || st;
+    return st ? { name: n, from: addDays(st, -s.exBefore), to: en } : null;
+  }).filter(Boolean);
+
+  // 退出／休息：不計算開始日起，到回歸日期前一天（沒寫回歸日期 → 一直不計算）
+  const pauses = parseLines(s.pauses).map(([name, a, b, why]) => ({ name, from: normDate(a), back: normDate(b), why: why || "" }))
+    .filter(p => p.from);
+
+  let firstDay = start || recs.map(r => r.day).sort()[0] || current;
+  // 資料只保留最近 N 個月：更早的月份不顯示
+  if (s.keepMonths > 0) {
+    const k = fromKey(current.slice(0, 8) + "01");
+    k.setMonth(k.getMonth() - (s.keepMonths - 1));
+    if (key(k) > firstDay) firstDay = key(k);
+  }
+  function status(m, day) {
+    // 還沒開始計算（或還沒加入）的日子：本人請的假照樣標「免」，跟請假紀錄對得上；其他都不計算
+    if (day < firstDay || !m.periods.some(p => (!p.from || day >= p.from) && (!p.to || day <= p.to)))
+      return ex.some(e => e.name === m.name && day >= e.from && day <= e.to) ? "free" : "na";
+    if (pauses.some(p => p.name === m.name && day >= p.from && (!p.back || day < p.back))) return "na";
+    // 免除期間一律算免（有沒有回報都一樣），還沒到的日子也先標出來
+    if (ex.some(e => (e.name === "全部" || e.name === m.name) && day >= e.from && day <= e.to)) return "free";
+    if (day > current) return "na";
+    const got = byName[m.name]?.days[day];
+    if (got === "ok") return "ok";
+    if (day === current) return "now";
+    if (noData(day)) return "nodata";
+    return got === "late" ? "late" : "miss";
+  }
+
+  const months = [];
+  for (let d = fromKey(firstDay.slice(0, 8) + "01"); key(d) <= current; d.setMonth(d.getMonth() + 1))
+    months.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+  if (!months.length) months.push(current.slice(0, 7));
+
+  // 在某天以前就已經退出（沒寫回歸日期的退出，或成員期間已結束）
+  function exitedBefore(m, day) {
+    if (pauses.some(p => p.name === m.name && !p.back && p.from <= day)) return true;
+    const last = m.periods[m.periods.length - 1];
+    return !!(last && last.to && last.to < day);
+  }
+  return { members, status, months, never, pauses, exitedBefore, byName, current };
+}
+
+function monthDays(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${ym}-${pad(i + 1)}`);
+}
+
+// 依日期順序計算，每月前 N 次缺交（含遲交）用免死次數抵掉；開始計算日之前不計罰款
+// 好幾個打卡項目時：每項各自算（免死次數也是每項各自用），手算調整蓋掉的是全部項目的合計
+function monthDetail(m, ym, model = MODEL, noOverride = false) {
+  const ff = normMonth(SETTINGS.freeFrom);
+  const free = ff && ym < ff ? 0 : Math.max(0, SETTINGS.freePerMonth);
+  const start = normDate(SETTINGS.startDate);
+  const t = { ok: 0, miss: 0, late: 0, free: 0, cov: 0, nodata: 0, billed: 0, cells: [], limit: free };
+  for (const d of monthDays(ym)) {
+    const st = model.status(m, d);
+    const billable = !start || d >= start;
+    if (billable && (st === "miss" || st === "late") && t.cov < free) { t.cov++; t.cells.push({ d, st: "cov", was: st }); continue; }
+    if (st in t) t[st]++;
+    if (billable && (st === "miss" || st === "late")) t.billed++;
+    t.cells.push({ d, st });
+  }
+  t.owe = t.billed * SETTINGS.fine;
+  t.missAll = t.miss + t.cells.filter(c => c.was === "miss").length;
+  t.lateAll = t.late + t.cells.filter(c => c.was === "late").length;
+  if (!noOverride) applyOverride(t, m, ym);
+  return t;
+}
+function applyOverride(t, m, ym) {
+  const ov = parseLines(SETTINGS.overrides).find(([n, mo]) => n === m.name && normMonth(mo) === ym);
+  if (ov) { t.owe = +String(ov[2]).replace(/[^\d.-]/g, "") || 0; t.manual = true; }
+}
+// 全部項目加起來（本月結算用）：per＝每一項的明細
+function monthAll(m, ym) {
+  const per = {};
+  for (const it of SETTINGS.items) per[it] = monthDetail(m, ym, MODELS[it], true);
+  const L = Object.values(per), sum = k => L.reduce((a, t) => a + t[k], 0);
+  const t = { per, ok: sum("ok"), missAll: sum("missAll"), lateAll: sum("lateAll"), cov: sum("cov"), limit: sum("limit"),
+    free: per[SETTINGS.items[0]].free, owe: sum("owe"), cells: L.flatMap(x => x.cells), monthly: {}, mMiss: 0 };
+  // 每月定課：期限前沒打卡就罰該項的金額
+  for (const mi of SETTINGS.monthly) {
+    const st = monthlyStatus(m, mi, ym);
+    t.monthly[mi.name] = st;
+    if (st === "ok") t.ok++;
+    if (st === "miss") { t.mMiss++; t.owe += mi.fine; }
+  }
+  applyOverride(t, m, ym);
+  return t;
+}
+
+/* ---------- 每月定課（例如每月 5 號晚上 12 點前要做一次） ---------- */
+const calToday = () => key(new Date());   // 實際的日曆日期（每月定課不用中午切換）
+const MSYM = { ok: "✓", miss: "✗", now: "…", na: "·" }, MTIP = { ok: "已完成", miss: "沒做（罰款）", now: "還沒到期限", na: "不計算" };
+const monthlyDue = (mi, ym) => `${ym}-${pad(mi.day)}`;
+// 現在打卡算哪一期：期限（含當天）前算這個月，過了就算下個月
+function monthlyCycle(mi, today = calToday()) {
+  if (+today.slice(8) <= mi.day) return today.slice(0, 7);
+  const d = fromKey(today.slice(0, 7) + "-01");
+  d.setMonth(d.getMonth() + 1);
+  return key(d).slice(0, 7);
+}
+const cleanRowName = r => String(r[1] || "").replace(/\s*[（(].*$/, "").trim();
+// 這個人這一期的回報（每月定課的回報，日期欄寫的是那一期的期限日）
+const monthlyRecs = (name, item, ym) => (DATA["回報"] || []).filter(r =>
+  cleanRowName(r) === name && String(r[4] || "").trim() === item && normDate(r[2]).slice(0, 7) === ym);
+function monthlyStatus(m, mi, ym) {
+  const due = monthlyDue(mi, ym), start = normDate(SETTINGS.startDate);
+  if (start && due < start) return "na";                                                           // 還沒開始計算
+  if (mi.start && due < mi.start) return "na";                                                     // 這項每月定課還沒開始算（期限在開始日之前的那期不算）
+  if (!m.periods.some(p => (!p.from || due >= p.from) && (!p.to || due <= p.to))) return "na";   // 期限那天還不是成員
+  if (MODEL.pauses.some(p => p.name === m.name && due >= p.from && (!p.back || due < p.back))) return "na";   // 退出／休息中
+  if (monthlyRecs(m.name, mi.name, ym).length) return "ok";
+  return calToday() <= due ? "now" : "miss";
+}
+
+/* ---------- 繳款 ---------- */
+// 試算表「繳費」分頁：名字|月份 → 繳交日期
+function paidMap() {
+  const o = {};
+  for (const r of (DATA && DATA["繳費"]) || []) o[r[0] + "|" + r[1]] = normDate(r[2]) || r[2] || "已繳";
+  return o;
+}
+const monthTotal = (m, ym) => (SETTINGS.items.length > 1 || SETTINGS.monthly.length) ? monthAll(m, ym) : monthDetail(m, ym);
+// 還沒繳的罰款。withCurrent：連這個月（還在累計中）也算——繳款回報用，跟本月結算的「繳交」欄一致；
+// 成員自己看到的提醒只算已經結束的月份
+function unpaidOf(m, withCurrent = false) {
+  const cur = nowDay().slice(0, 7), paid = paidMap(), list = [];
+  for (const ym of MODEL.months) {
+    if (ym > cur || (ym === cur && !withCurrent)) continue;
+    const owe = monthTotal(m, ym).owe;
+    if (owe > 0 && !paid[m.name + "|" + ym]) list.push({ ym, owe });
+  }
+  return { total: list.reduce((a, x) => a + x.owe, 0), list };
+}
+const oweText = u => u.list.map(x => `${+x.ym.slice(5)} 月 $${x.owe.toLocaleString()}`).join("、");
+
+/* ---------- 畫面 ---------- */
+function renderStatic() {
+  const S = SETTINGS;
+  document.title = S.title;
+  $("title").textContent = S.title;
+  $("subtitle").textContent = [S.subtitle, `計算區間為當日${cutLabel()}至隔日${cutLabel()}`].filter(Boolean).join(" · ");
+  const rules = S.rules.split(/\n/).map(x => x.trim()).filter(Boolean);
+  $("rulesCard").hidden = !rules.length;
+  $("rulesList").innerHTML = rules.map(r => `<li>${esc(r)}</li>`).join("");
+  $("kindClass").textContent = `${S.exName}回報`;
+  $("kindClass").hidden = !S.exName;
+  $("classFromLbl").textContent = `${S.exName}從幾號`;
+  $("classToLbl").textContent = "到幾號";
+  $("memberNames").innerHTML = MODEL.members.map(m => `<option value="${esc(m.name)}">`).join("");
+  const free = SETTINGS.freePerMonth;
+  $("legend").innerHTML = [
+    ["ok", "✓", "已回報"],
+    free ? ["cov", "抵", "缺交，用每月免死次數抵掉"] : null,
+    ["miss", "✗", `缺交（${S.items.length > 1 ? "每項" : ""}罰 ${S.fine} 元）`],
+    ["late", "遲", `超過隔日${cutLabel()}（視同沒做）`],
+    S.exName ? ["free", "免", `${S.exName}免除`] : null,
+    ["now", "…", "還在計算區間內"],
+    ["nodata", "?", "沒有資料"],
+    ["na", "·", "不計算"],
+  ].filter(Boolean).map(([c, s, t]) => `<span><i class="c ${c}">${s}</i>${t}</span>`).join("");
+  LEGEND = $("legend").innerHTML;
+  updatePayKind();
+  // 好幾個打卡項目：月份旁邊切換要看哪一項的紀錄（每月定課也在這裡切）
+  const allItems = S.items.concat(S.monthly.map(mi => mi.name));
+  if (MVIEW && !S.monthly.some(mi => mi.name === MVIEW)) MVIEW = "";
+  $("itemChips").hidden = allItems.length < 2;
+  $("itemChips").innerHTML = allItems.map(it => `<button type="button" data-item="${esc(it)}" aria-pressed="${MVIEW ? it === MVIEW : it === ITEM}">${esc(it)}</button>`).join("");
+  $("itemField").hidden = allItems.length < 2;
+  pickedItems = pickedItems.filter(it => allItems.includes(it));
+  $("itemButtons").innerHTML = S.items.map(it => `<button type="button" data-item="${esc(it)}" aria-pressed="${pickedItems.includes(it)}">${esc(it)}</button>`).join("") +
+    S.monthly.map(mi => `<button type="button" data-item="${esc(mi.name)}" aria-pressed="${pickedItems.includes(mi.name)}" title="每月 ${mi.day} 號前一次">${esc(mi.name)}<small style="display:block;font-weight:400;font-size:.7rem">每月一次</small></button>`).join("");
+}
+$("itemChips").onclick = e => {
+  const b = e.target.closest("[data-item]");
+  if (!b) return;
+  const it = b.dataset.item;
+  if (SETTINGS.monthly.some(mi => mi.name === it)) MVIEW = it;
+  else { MVIEW = ""; ITEM = it; MODEL = MODELS[ITEM]; }
+  $("itemChips").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+  if (!$("adminPanel").hidden && adminSec === "reports") showSection("reports");
+};
+
+function render() {
+  const ym = $("month").value || MODEL.months[MODEL.months.length - 1];
+  const days = monthDays(ym), S = SETTINGS;
+  // 退出的人：退出那個月還顯示，下個月起拿掉；整個月都不計算又沒有金額的人不顯示；順序照成員名單
+  // t：全部項目合計（本月結算）；g：目前選的項目（回報紀錄表格）
+  const multi = S.items.length > 1 || S.monthly.length > 0;
+  ROWS = MODEL.members.filter(m => !MODEL.exitedBefore(m, ym + "-01"))
+    .map(m => { const t = multi ? monthAll(m, ym) : monthDetail(m, ym); return { m, t, g: multi ? t.per[ITEM] : t }; })
+    .filter(r => r.t.owe || r.t.cells.some(c => c.st !== "na"));
+
+  const start = normDate(S.startDate);
+  const note = [
+    start && days.some(d => d < start) ? `這個月在開始計算日（${md(start)}）之前的日子只顯示回報狀況，不計${S.fineName}。` : "",
+    ROWS.some(r => r.t.nodata) ? "灰色「?」的日子沒有回報資料（可能被刪除），不算缺交。" : "",
+  ].filter(Boolean).join("<br>");
+  document.querySelectorAll(".month-note").forEach(el => { el.innerHTML = note; el.hidden = !note; });
+
+  const sum = ROWS.reduce((a, r) => a + r.t.owe, 0);
+  const perfect = ROWS.filter(r => r.t.missAll + r.t.lateAll + (r.t.mMiss || 0) === 0).length;
+  $("stats").innerHTML = [
+    [`本月${S.fineName}合計`, `$${sum.toLocaleString()}`, true],
+    ["本月全勤人數", `${perfect} / ${ROWS.length}`],
+    ["本月回報次數", ROWS.reduce((a, r) => a + r.t.ok, 0)],
+  ].map(([k, v, money]) => `<div class="stat"><div class="k">${k}</div><div class="v ${money ? "money" : ""}">${v}</div></div>`).join("");
+
+  const free = S.freePerMonth;
+  $("sumTitle").textContent = `${ym.replace("-", " 年 ").replace(/ 0/, " ")} 月結算`;
+  // 繳交欄：只顯示，直接照「繳款回報」記錄的結果（不在這裡手動改）
+  const paid = paidMap();
+  $("sumHint").textContent = "要看以前的月份，改最上面的「月份」。「繳交」欄會依管理員在回報專區「繳款回報」的記錄自動更新。";
+  const payCell = (m, t) => {
+    const p = paid[m.name + "|" + ym], when = p && /^\d{4}-/.test(p) ? ` ${md(p)}` : "";
+    if (!t.owe && !p) return `<td class="num zero">—</td>`;
+    return `<td class="num ${p ? "paid-ok" : "money"}">${p ? `✓ 已繳${when}` : "未繳"}</td>`;
+  };
+  if (multi) {
+    // 好幾個項目：每項一欄「沒做」次數（缺交＋遲交），最後是全部項目加起來的金額
+    $("summaryTable").innerHTML = `<tr><th>成員</th>${S.items.map(it => `<th class="num">${esc(it)}沒做</th>`).join("")}${S.monthly.map(mi => `<th class="num">${esc(mi.name)}</th>`).join("")}${free ? `<th class="num" title="每項定課各自的免死次數加起來">已用免死次數<br><small>（各項合計）</small></th>` : ""}${S.exName ? `<th class="num">${esc(S.exName)}天數</th>` : ""}<th class="num">本月${esc(S.fineName)}</th><th class="num">繳交</th></tr>` +
+      ROWS.map(({ m, t }) => `<tr><td>${esc(m.name)}</td>${S.items.map(it => `<td class="num">${t.per[it].missAll + t.per[it].lateAll}</td>`).join("")}${S.monthly.map(mi => `<td class="num"><i class="c ${t.monthly[mi.name]}" title="${esc(MTIP[t.monthly[mi.name]])}">${MSYM[t.monthly[mi.name]]}</i></td>`).join("")}
+      ${free ? `<td class="num">${t.cov} / ${t.limit}</td>` : ""}${S.exName ? `<td class="num">${t.free}</td>` : ""}
+      <td class="num ${t.owe ? "money" : "zero"}">$${t.owe}${t.manual ? "（手算）" : ""}</td>${payCell(m, t)}</tr>`).join("");
+  } else
+  $("summaryTable").innerHTML = `<tr><th>成員</th><th class="num">已回報</th><th class="num">缺交</th><th class="num">遲交</th>${free ? `<th class="num">已用免死次數</th>` : ""}${S.exName ? `<th class="num">${esc(S.exName)}</th>` : ""}<th class="num">本月${esc(S.fineName)}</th><th class="num">繳交</th></tr>` +
+    ROWS.map(({ m, t }) => {
+      return `<tr><td>${esc(m.name)}</td><td class="num">${t.ok}</td><td class="num">${t.missAll}</td><td class="num">${t.lateAll}</td>
+      ${free ? `<td class="num">${t.limit ? `${t.cov} / ${t.limit}` : "—"}</td>` : ""}${S.exName ? `<td class="num">${t.free}</td>` : ""}
+      <td class="num ${t.owe ? "money" : "zero"}">$${t.owe}</td>${payCell(m, t)}</tr>`;
+    }).join("");
+
+  const sym = { ok: "✓", miss: "✗", late: "遲", cov: "抵", free: "免", now: "…", na: "·", nodata: "?" };
+  const tip = { ok: "已回報", miss: "缺交", late: "遲交", cov: "用免死次數抵掉", free: `${S.exName}免除`, now: "計算中", na: "不計算", nodata: "沒有資料" };
+  const mi = MVIEW && S.monthly.find(x => x.name === MVIEW);
+  if (mi) {
+    // 每月定課：每個人一列、每個月一欄，固定顯示 12 期。
+    // 從第一個有在計算的月份開始（例如 12 月 → 顯示 12 月到隔年 11 月，還沒到的月份留白）；
+    // 現在這期超過第 12 欄時，整排往後移，更早的不顯示（試算表裡還在）
+    const cyc = monthlyCycle(mi), addM = (ym, n) => { const x = fromKey(ym + "-01"); x.setMonth(x.getMonth() + n); return key(x).slice(0, 7); };
+    let first = addM(cyc, -11);
+    while (first < cyc && ROWS.every(({ m }) => monthlyStatus(m, mi, first) === "na")) first = addM(first, 1);
+    const months = Array.from({ length: 12 }, (_, i) => addM(first, i));
+    const word = { ok: "已完成", miss: "沒做", now: "進行中", na: "" };   // 不計算只顯示「·」，比較不吵
+    $("grid").classList.add("mview");
+    document.querySelector('[data-panel="daily"] .month-note').hidden = true;
+    $("grid").innerHTML = `<tr><th class="name">成員</th>${months.map(y => `<th>${+y.slice(5)} 月<br><small>${md(monthlyDue(mi, y))} 前</small></th>`).join("")}</tr>` +
+      ROWS.map(({ m }) => `<tr><td class="name">${esc(m.name)}</td>${months.map(y => { if (y > cyc) return `<td></td>`;   // 還沒到的月份留白
+        const st = monthlyStatus(m, mi, y);
+        return `<td><span class="mpill ${st}" title="${+y.slice(5)} 月 ${MTIP[st]}">${MSYM[st]} ${word[st]}</span></td>`; }).join("")}</tr>`).join("");
+    $("legend").innerHTML = `<span>${esc(mi.name)}：每月 ${mi.day} 號晚上 12 點前打卡一次</span>` +
+      [["ok", "✓", "已完成"], ["miss", "✗", `沒做（罰 ${mi.fine} 元）`], ["now", "…", "進行中（還沒到期限）"], ["na", "·", "不計算"]]
+        .map(([c, s, t]) => `<span><i class="c ${c}">${s}</i>${t}</span>`).join("");
+  } else {
+    $("grid").classList.remove("mview");
+    $("grid").innerHTML = `<tr><th class="name">成員</th>${days.map(d => `<th>${+d.slice(8)}<br><small>${wkOf(d)}</small></th>`).join("")}</tr>` +
+      ROWS.map(({ m, g }) => `<tr><td class="name">${esc(m.name)}</td>${g.cells.map(c =>
+        `<td><i class="c ${c.st}" title="${md(c.d)} ${tip[c.st]}${c.was === "late" ? "（遲交）" : ""}">${sym[c.st]}</i></td>`).join("")}</tr>`).join("");
+    if (LEGEND) $("legend").innerHTML = LEGEND;
+  }
+}
+
+async function load() {
+  try {
+    let d;
+    for (let i = 0; i < 3; i++) {   // 連線失敗自動重試
+      try { d = await (await fetch(`${API}?g=${encodeURIComponent(G)}&_=${Date.now()}`)).json(); break; }
+      catch (e) { if (i === 2) throw new Error("連線失敗，請重新整理網頁再試一次"); await new Promise(ok => setTimeout(ok, 1500)); }
+    }
+    if (!d.ok) throw new Error(d.error || "讀不到資料");
+    DATA = d;
+    SETTINGS = readSettings(d);
+    const mNames = SETTINGS.monthly.map(x => x.name);
+    const recs = toRecords(d["回報"] || []).filter(r => !mNames.includes(r.item));   // 每月定課另外算
+    MODELS = {};
+    for (const it of SETTINGS.items) MODELS[it] = build(recs, SETTINGS, SETTINGS.items.length > 1 ? it : "");
+    if (!SETTINGS.items.includes(ITEM)) ITEM = SETTINGS.items[0];
+    MODEL = MODELS[ITEM];
+  } catch (e) {
+    $("banner").innerHTML = `<div class="banner err">${esc(e.message || "讀不到資料，請檢查網路")}</div>`;
+    return false;
+  }
+  const notes = [];
+  if (MODEL.never.length) notes.push(`還沒有回報紀錄、也沒填加入日期的成員先不計算：${MODEL.never.map(esc).join("、")}`);
+  $("banner").innerHTML = notes.length ? `<div class="banner info">${notes.join("<br>")}</div>` : "";
+
+  const sel = $("month"), keep = sel.value || PARAMS.get("month");
+  sel.innerHTML = MODEL.months.slice().reverse().map(m => `<option value="${m}">${m.replace("-", " 年 ")} 月</option>`).join("");
+  if (MODEL.months.includes(keep)) sel.value = keep;
+  renderStatic();
+  render();
+  showReport();
+  return true;
+}
+
+/* ---------- 回報專區 ---------- */
+const NEW_NAME = "__new__";
+let pickedName = "", reportKind = "daily";
+function reportMsg(text, cls) { const el = $("reportMsg"); el.className = "hint msg " + (cls || ""); el.innerHTML = text; }
+const reportName = () => pickedName === NEW_NAME ? $("reportNew").value.trim() : pickedName;
+
+function showReport() {
+  const names = MODEL.members.filter(m => !MODEL.exitedBefore(m, MODEL.current)).map(m => m.name);
+  // 不記住上一次的名字（大家可能共用同一支手機）；新成員送出後名單會出現他，直接選好
+  if (pickedName === NEW_NAME && names.includes($("reportNew").value.trim())) pickedName = $("reportNew").value.trim();
+  if (pickedName && pickedName !== NEW_NAME && !names.includes(pickedName)) pickedName = "";
+  $("nameButtons").innerHTML = names.map(n => `<button type="button" data-name="${esc(n)}">${esc(n)}</button>`).join("") +
+    `<button type="button" class="new" data-name="${NEW_NAME}">＋ 我是新成員</button>`;
+  markName();
+  updateReport();
+}
+function markName() {
+  $("nameButtons").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.name === pickedName));
+}
+$("nameButtons").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  pickedName = b.dataset.name;
+  markName();
+  reportMsg("");
+  updateReport();
+  if (pickedName === NEW_NAME) $("reportNew").focus();
+};
+$("reportNew").oninput = updateReport;
+
+function setKind(k) {
+  reportKind = k;
+  document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-selected", b.dataset.kind === k));
+  document.querySelectorAll("[data-kind-panel]").forEach(p => p.hidden = p.dataset.kindPanel !== k);
+  $("nameField").hidden = $("reportBtn").hidden = k === "pay";   // 繳款回報直接點名字，不用選名字、送出
+  $("reportBtn").textContent = k === "class" ? `送出${SETTINGS.exName || ""}回報` : "已完成 ✅ 送出回報";
+  reportMsg("");
+  updateReport();
+}
+document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => setKind(b.dataset.kind));
+["classFrom", "classTo"].forEach(id => $(id).onchange = updateReport);
+
+function updateReport() {
+  $("reportNew").hidden = pickedName !== NEW_NAME;
+  const n = reportName(), S = SETTINGS;
+  $("oweAlert").hidden = true;
+  if (reportKind === "pay") {
+    $("reportMine").innerHTML = ""; $("reportHint").textContent = ""; $("reportList").hidden = true;
+    renderPayList();
+    return;
+  }
+  // 每日回報：還沒繳清功德金的人，點名字就跳出醒目的提醒
+  const me = reportKind === "daily" && n && MODEL && MODEL.members.find(x => x.name === n), owe = me ? unpaidOf(me) : null;
+  if (owe && owe.total) {
+    $("oweAlert").innerHTML = `請儘快繳交${esc(S.fineName)} $${owe.total.toLocaleString()}<small>${esc(oweText(owe))}</small>`;
+    $("oweAlert").hidden = false;
+  }
+  if (reportKind === "class") {
+    $("reportMine").innerHTML = "";
+    const a = $("classFrom").value, b = $("classTo").value;
+    if (a && (!b || b < a)) $("classTo").value = a;
+    $("classTo").min = a;
+    $("reportHint").textContent = a
+      ? `${md(addDays(a, -S.exBefore))} 到 ${md($("classTo").value)} 都不用做${S.task}`
+      : `填${S.exName}從幾號到幾號，並寫原因${S.exBefore ? `；前 ${S.exBefore} 天也會自動免` : ""}`;
+    showReportList();
+    return;
+  }
+  $("reportList").hidden = true;
+  const d = nowDay();
+  let hint = `這次回報算 ${md(d)}（${wkOf(d)}）的${S.task}，${md(addDays(d, 1))} ${cutLabel()} 前回報`;
+  if ((S.items || []).length > 1) {   // 網頁剛打開、資料還沒讀到時 S.items 還沒有
+    // 好幾個項目：列出今天每一項回報了沒
+    const done = it => n && MODELS[it]?.byName[n]?.days[d] === "ok";
+    hint = `這次回報算 ${md(d)}（${wkOf(d)}），${md(addDays(d, 1))} ${cutLabel()} 前回報` +
+      (n ? `。${n} 今天：${S.items.map(it => `${it}${done(it) ? " ✓" : " 還沒回報"}`).join("、")}` : "");
+  } else if (n && MODEL?.byName[n]?.days[d] === "ok") hint = `${n} 已經回報過 ${md(d)}（${wkOf(d)}）了 ✓`;
+  // 每月定課：這一期（期限前）做了沒
+  for (const mi of S.monthly || []) {
+    const cyc = monthlyCycle(mi), done = n && monthlyRecs(n, mi.name, cyc).length;
+    hint += `。${mi.name}（${md(monthlyDue(mi, cyc))} 晚上 12 點前）${n ? (done ? " ✓ 這期已完成" : " 這期還沒回報") : ""}`;
+  }
+  $("reportHint").textContent = hint;
+  showMine(n);
+}
+// 繳款回報（管理員）：每個名字下面是還沒繳的金額（含這個月），已繳清的變淡；點名字記錄已繳。
+// 這是唯一記錄繳款的地方，本月結算的「繳交」欄直接照這裡顯示
+let pickedPay = [];   // 繳款回報：選了哪些人（複選）
+const lastPaidMonth = name => Object.keys(paidMap()).filter(k => k.startsWith(name + "|")).map(k => k.split("|")[1]).sort().pop();
+function renderPayList() {
+  if (!MODEL) return;
+  const list = MODEL.members.map(m => ({ m, u: unpaidOf(m, true) })).filter(({ m, u }) => u.total || !MODEL.exitedBefore(m, MODEL.current));
+  pickedPay = pickedPay.filter(n => list.some(({ m }) => m.name === n));
+  $("payList").innerHTML = list.map(({ m, u }) => `<button type="button" data-pay="${esc(m.name)}" class="${u.total ? "" : "settled"}" aria-pressed="${pickedPay.includes(m.name)}" title="${esc(u.total ? oweText(u) : "沒有要繳的")}">${esc(m.name)}<small>${u.total ? `$${u.total.toLocaleString()}` : "已繳清"}</small></button>`).join("") ||
+    `<p class="hint">還沒有成員</p>`;
+  updatePayConfirm();
+}
+// 確認鈕上寫選了幾個人、合計多少
+function updatePayConfirm() {
+  const us = pickedPay.map(n => unpaidOf(MODEL.members.find(x => x.name === n), true));
+  const total = us.reduce((a, u) => a + u.total, 0), cancel = us.filter(u => !u.total).length;
+  $("payConfirm").disabled = !pickedPay.length;
+  $("payConfirm").textContent = !pickedPay.length ? "確認繳款" :
+    `確認繳款（${pickedPay.length} 人${total ? `，合計 $${total.toLocaleString()}` : ""}${cancel ? `，${cancel} 人取消已繳` : ""}）`;
+}
+$("payList").onclick = e => {
+  const b = e.target.closest("[data-pay]");
+  if (!b) return;
+  const n = b.dataset.pay;
+  pickedPay = pickedPay.includes(n) ? pickedPay.filter(x => x !== n) : pickedPay.concat(n);
+  b.setAttribute("aria-pressed", pickedPay.includes(n));
+  reportMsg("");
+  updatePayConfirm();
+};
+$("payConfirm").onclick = async () => {
+  // 每個選的人：還沒繳的 → 全部記成已繳；已繳清的 → 取消最近一次的已繳（記錯的時候用）
+  const plan = pickedPay.map(n => {
+    const m = MODEL.members.find(x => x.name === n), u = unpaidOf(m, true);
+    if (u.total) return { n, text: `${n} $${u.total.toLocaleString()}（${oweText(u)}）`, todo: u.list.map(x => ({ month: x.ym, paid: true })) };
+    const last = lastPaidMonth(n);
+    return last ? { n, text: `取消 ${n} ${+last.slice(5)} 月的已繳`, todo: [{ month: last, paid: false }] } : null;
+  }).filter(Boolean);
+  if (!plan.length) return reportMsg(`選的人沒有要繳的${esc(SETTINGS.fineName)}`);
+  if (!confirm(`確認以下繳款？\n\n${plan.map(p => p.text).join("\n")}`)) return;
+  $("payConfirm").disabled = true;
+  reportMsg("記錄中…");
+  try {
+    for (const p of plan) for (const x of p.todo) await api({ action: "setPaid", name: p.n, ...x });
+    reportMsg(`✅ 已記錄：${esc(plan.map(p => p.n).join("、"))}`, "ok");
+    pickedPay = [];
+    await load();
+  } catch (err) {
+    reportMsg(`沒有全部存到：${esc(err.message)}，請重新整理看哪些已經記錄`, "err");
+    $("payConfirm").disabled = false;
+  }
+};
+// 繳款回報只給登入的管理員
+function updatePayKind() {
+  $("kindPay").hidden = !TOKEN || OWNER_MODE;
+  if ($("kindPay").hidden && reportKind === "pay") setKind("daily");
+}
+$("itemButtons").onclick = e => {
+  const b = e.target.closest("[data-item]");
+  if (!b) return;
+  const it = b.dataset.item;
+  pickedItems = pickedItems.includes(it) ? pickedItems.filter(x => x !== it) : pickedItems.concat(it);
+  b.setAttribute("aria-pressed", pickedItems.includes(it));
+  reportMsg("");
+};
+
+// 自己最近 7 天的真實狀況（不顯示免死次數抵掉的「抵」）
+function showMine(n) {
+  const m = MODEL && MODEL.members.find(x => x.name === n);
+  if (!m) { $("reportMine").innerHTML = ""; return; }
+  const sym = { ok: "✓", miss: "✗", late: "遲", free: "免", now: "…", na: "·", nodata: "?" };
+  const days = Array.from({ length: 7 }, (_, i) => addDays(MODEL.current, i - 6));
+  const strip = mo => `<div class="mine">` +
+    days.map(d => { const st = mo.status(m, d); return `<span><i class="c ${st}">${sym[st] || ""}</i><br>${md(d)}</span>`; }).join("") + "</div>";
+  const S = SETTINGS;
+  $("reportMine").innerHTML = `<p class="hint" style="margin-top:16px">${esc(n)} 最近 7 天</p>` +
+    (S.items.length > 1 ? S.items.map(it => `<p class="mine-item">${esc(it)}</p>${strip(MODELS[it])}`).join("") : strip(MODEL));
+}
+
+// 這個月所有人的免除紀錄
+function showReportList() {
+  const ym = nowDay().slice(0, 7), days = monthDays(ym), S = SETTINGS, list = [], groups = new Map();
+  for (const [n, a, b] of parseLines(S.exemptions)) {
+    const st = normDate(a), en = normDate(b) || st;
+    if (!st || en < days[0] || addDays(st, -S.exBefore) > days[days.length - 1]) continue;
+    const k = `${st}|${en}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(esc(n));
+  }
+  for (const [k, ns] of [...groups].sort()) {
+    const [st, en] = k.split("|");
+    list.push(`<b>${md(st)}～${md(en)}</b><span class="hint">${esc(S.task)} ${md(addDays(st, -S.exBefore))}～${md(en)} 免：</span>${ns.join("、")}`);
+  }
+  $("reportList").hidden = false;
+  $("reportList").innerHTML = `<h2>${+ym.slice(5)} 月${esc(S.exName)}紀錄</h2>` +
+    (list.length ? `<ul class="rlist">${list.map(x => `<li>${x}</li>`).join("")}</ul>` : `<p class="hint">目前沒有</p>`);
+}
+
+$("reportForm").onsubmit = async e => {
+  e.preventDefault();
+  const name = reportName(), S = SETTINGS;
+  if (!name) return reportMsg("請選擇或輸入名字", "err");
+  let body, done, bodies;
+  if (reportKind === "class") {
+    const from = $("classFrom").value, to = $("classTo").value || from;
+    const reason = $("classReason").value.trim();
+    if (!from || to < from) return reportMsg(`請填${S.exName}從幾號到幾號`, "err");
+    if (!reason) { $("classReason").focus(); return reportMsg("請寫原因", "err"); }
+    body = { type: "class", name, from, to, reason };
+    done = `${md(from)}～${md(to)} ${S.exName}已登記，${md(addDays(from, -S.exBefore))}～${md(to)} 免做${S.task}`;
+  } else {
+    const date = nowDay();
+    if (S.items.length > 1 || S.monthly.length) {
+      if (!pickedItems.length) return reportMsg("請選完成了哪幾項", "err");
+      const items = S.items.filter(it => pickedItems.includes(it));   // 照設定的順序
+      const mons = S.monthly.filter(mi => pickedItems.includes(mi.name));
+      // 每天的定課一筆；每月定課各一筆，日期寫這一期的期限日
+      bodies = (items.length ? [{ name, date, items }] : [])
+        .concat(mons.map(mi => ({ name, date: monthlyDue(mi, monthlyCycle(mi)), items: [mi.name] })));
+      done = [items.length ? `${md(date)}（${wkOf(date)}）${items.join("、")} 已完成` : "",
+        ...mons.map(mi => `${mi.name}（${md(monthlyDue(mi, monthlyCycle(mi)))} 那期）已完成`)].filter(Boolean).join("；");
+    } else {
+      body = { name, date };
+      done = `${md(date)}（${wkOf(date)}）已完成`;
+    }
+  }
+  $("reportBtn").disabled = true;
+  reportMsg("送出中…");
+  try {
+    bodies = bodies || [body];
+    for (const b of bodies) {
+      const res = await fetch(API, { method: "POST", body: JSON.stringify({ g: G, ...b }) });
+      const r = await res.json();
+      if (!r.ok) throw new Error(r.error || "送出失敗");
+    }
+    reportMsg(`✅ 收到了！${esc(name)} ${done}`, "ok");
+    if (bodies[0].type === "class") $("classReason").value = "";
+    if (bodies[0].items) { pickedItems = []; $("itemButtons").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false")); }
+    load();
+  } catch (err) {
+    reportMsg(`送出失敗：${esc(err.message)}，請再試一次`, "err");
+  } finally {
+    $("reportBtn").disabled = false;
+  }
+};
+
+/* ---------- 管理登入（Email 驗證碼） ---------- */
+// 同一個 github.io 底下有好幾個打卡網站（瀏覽器的儲存是共用的）：登入狀態依網址分開記，才不會互相蓋掉
+const tokKey = () => "tok:" + location.pathname.replace(/[^/]*$/, "") + ":" + (OWNER_MODE ? "*" : G);
+let TOKEN = store.get(tokKey()), ME = store.get(tokKey() + ":email");
+let onLogin = () => {};
+
+// Google 後端偶爾會連線失敗：只讀資料的動作自動重試 3 次（寫入的不重試，避免存兩次）
+const READ_ACTIONS = ["adminData", "listGroups", "login", "logout"];
+const NET_ERR = "連線失敗，請再試一次（Google 那邊偶爾會這樣）";
+async function api(body) {
+  const tries = READ_ACTIONS.includes(body.action) ? 3 : 1;
+  let r;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(API, { method: "POST", body: JSON.stringify({ g: G, token: TOKEN, admin: OWNER_MODE, ...body }) });
+      r = await res.json();
+      break;
+    } catch (e) {
+      if (i === tries - 1) throw new Error(NET_ERR);
+      await new Promise(ok => setTimeout(ok, 1500));
+    }
+  }
+  if (!r.ok) {
+    if (/登入已過期|不在管理員|沒有這個群組的管理|只有總管理/.test(r.error || "")) logoutLocal();
+    throw new Error(r.error || "失敗");
+  }
+  return r;
+}
+function setMsg(id, text, cls) { const el = $(id); if (el) { el.className = "hint msg " + (cls || ""); el.innerHTML = text; } }
+function logoutLocal() {
+  TOKEN = ""; ME = "";
+  store.set(tokKey(), ""); store.set(tokKey() + ":email", "");
+  showLoginState();
+}
+function showLoginState() {
+  const inn = !!TOKEN;
+  $("loginCard").hidden = inn;
+  if (OWNER_MODE) $("ownerPanel").hidden = !inn; else $("adminPanel").hidden = !inn;
+  if (inn) onLogin();
+  updatePayKind();   // 繳款回報只給登入的管理員
+}
+// 本月結算：複製這個月每個人的金額（有罰款的照名單順序在前，$0 的放最下面）
+$("copySum").onclick = async () => {
+  const ym = $("month").value;
+  const owe = ROWS.filter(r => r.t.owe), zero = ROWS.filter(r => !r.t.owe);
+  const text = [`${+ym.slice(5)} 月`, ...owe.map(r => `${r.m.name} $${r.t.owe}`), ...zero.map(r => `${r.m.name} $0｜全勤，優秀！`)].join("\n");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    // 有些瀏覽器不給直接寫剪貼簿：改用選取文字複製
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e2) {}
+    ta.remove();
+  }
+  const b = $("copySum");
+  b.textContent = ok ? "✓ 已複製" : "複製失敗";
+  setTimeout(() => { b.textContent = "📋 複製資訊"; }, 2000);
+};
+// Email 在管理員名單上就直接登入
+$("loginBtn").onclick = async () => {
+  const email = $("loginEmail").value.trim();
+  if (!email) return setMsg("loginMsg", "請輸入 Email", "err");
+  $("loginBtn").disabled = true;
+  setMsg("loginMsg", "登入中…");
+  try {
+    const r = await api({ action: "login", email });
+    TOKEN = r.token; ME = r.email;
+    store.set(tokKey(), TOKEN); store.set(tokKey() + ":email", ME);
+    setMsg("loginMsg", "");
+    showLoginState();
+  } catch (e) { setMsg("loginMsg", esc(e.message), "err"); }
+  finally { $("loginBtn").disabled = false; }
+};
+$("loginEmail").onkeydown = e => { if (e.key === "Enter") $("loginBtn").click(); };
+
+/* ---------- 管理頁 ---------- */
+let ADMIN = null, adminSec = "settings";
+const SECTIONS = [
+  ["settings", "基本設定"], ["members", "成員"], ["pauses", "退出／休息"], ["ex", "免除"], ["reports", "回報管理"],
+  ["admins", "管理員"], ["log", "修改紀錄"],
+];
+async function openAdmin() {
+  $("adminEmail").textContent = ME;
+  $("adminSec").innerHTML = `<p class="hint">讀取中…</p>`;
+  try {
+    ADMIN = await api({ action: "adminData" });
+    if (ADMIN.sheet) $("sheetLink").href = ADMIN.sheet;
+    $("sheetLink").hidden = !ADMIN.sheet;
+  }
+  catch (e) {
+    $("adminSec").innerHTML = `<p class="msg err">${esc(e.message)}</p><button type="button" class="ghost" id="retryAdmin" style="margin-top:10px">重試</button>`;
+    $("retryAdmin").onclick = openAdmin;
+    return;
+  }
+  showSection(adminSec);
+}
+function showSection(id) {
+  adminSec = id;
+  $("adminChips").innerHTML = SECTIONS.map(([k, t]) => `<button type="button" data-sec="${k}" aria-selected="${k === id}">${k === "ex" ? esc(SETTINGS.exName || "免除") : t}</button>`).join("");
+  ({ settings: secSettings, members: secMembers, pauses: secPauses, ex: secEx, reports: secReports, overrides: secOverrides, admins: secAdmins, log: secLog })[id]();
+}
+$("adminChips").onclick = e => { const b = e.target.closest("[data-sec]"); if (b) showSection(b.dataset.sec); };
+$("logoutBtn").onclick = async () => { try { await api({ action: "logout" }); } catch (e) {} logoutLocal(); };
+
+// 存檔後重新讀資料，畫面維持在同一個區塊
+async function saving(fn, okText) {
+  setMsg("secMsg", "儲存中…");
+  document.querySelectorAll("#adminSec button").forEach(b => b.disabled = true);
+  try {
+    await fn();
+    await load();
+    ADMIN = await api({ action: "adminData" });
+    showSection(adminSec);
+    setMsg("secMsg", "✅ " + (okText || "已儲存"), "ok");
+  } catch (e) {
+    setMsg("secMsg", esc(e.message), "err");
+    document.querySelectorAll("#adminSec button").forEach(b => b.disabled = false);
+  }
+}
+
+function secSettings() {
+  const s = DATA.settings || {};
+  // [項目, 標題, 輸入類型, 小字說明]
+  const GROUPS = [
+    ["網站", [
+      ["名稱", "網站名稱", "text", ""],
+      ["副標題", "副標題", "text", "顯示在網站名稱下面"],
+      ["罰款名稱", "罰款叫什麼", "text", "例如：功德金"],
+    ]],
+    ["計算規則", [
+      ["開始計算日", "開始計算日", "date", "這天以前只顯示回報，不計罰款"],
+      ["切換時間", "每天的切換時間", "time", "例如中午 12:00：中午前回報算前一天"],
+      ["每次罰款", "每次缺交罰多少元（每項分開算）", "number", "每天的定課每一項沒做各罰這個金額，例如 100：打拳沒做罰 100、觀心書沒做也罰 100"],
+      ["每月免死次數", "每項定課每人每月免死次數", "number", "每天的定課每一項各自有這麼多次，不是加起來。例如 8：打拳 8 次、觀心書 8 次，共 16 次。每月定課（例如痛的參解）不能用免死抵。0＝沒有免死"],
+      ["免死從", "免死次數從哪個月開始", "month", "空白＝一開始就有"],
+    ]],
+    ["免回報方式", [
+      ["免除名稱", "名稱", "text", "例如：大堂課、請假；空白＝不用這個功能"],
+      ["免除提前天數", "提前幾天開始免", "number", "例如 1＝上課前一天也免"],
+    ]],
+    ["資料保留", [
+      ["保留月數", "保留幾個月", "number", "含這個月；更早的回報會搬到試算表的「回報封存」分頁（不會不見，只是網站不再顯示）；空白＝全部留在網站上"],
+    ]],
+  ];
+  const val = (k, t) => t === "date" ? normDate(s[k]) : t === "month" ? normMonth(s[k]) : (s[k] || "");
+  $("adminSec").innerHTML = `<h2>基本設定</h2>
+    <div class="edit-actions" style="margin:0 0 6px"><button type="button" id="saveSettings">儲存</button></div>
+    <p class="hint msg" id="secMsg" style="margin:0 0 6px"></p>` +
+    GROUPS.map(([g, F]) => `<div class="set-group"><h3>${esc(g)}</h3><div class="set-grid">` +
+      F.map(([k, l, t, h]) => `<div class="set-field"><label>${l}</label><input data-k="${k}" type="${t}" value="${esc(val(k, t))}">${h ? `<p class="hint">${h}</p>` : ""}</div>`).join("") +
+      `</div></div>`).join("")
+      // 定課內容：一項一欄（存檔時用「、」接起來放在「任務名稱」）
+      .replace(`<div class="set-group"><h3>計算規則</h3>`, `<div class="set-group"><h3>定課內容</h3>
+        <p class="hint" style="margin:0 0 4px">一欄一項，每項分開打卡、分開罰款。月中新增的項目，加入前的日子會算沒做，建議月初再加，或把開始計算日改成新增那天。刪掉或改名的項目，舊的紀錄就不再計算。</p>
+        <div id="taskList"></div>
+        <button type="button" class="ghost sm" id="addTask" style="margin-top:10px">＋ 新增一項</button></div>
+      <div class="set-group"><h3>每月定課</h3>
+        <p class="hint" style="margin:0 0 4px">一個月做一次的定課（例如痛的參解）：每月幾號晚上 12 點前要打卡，沒做罰多少。上個月期限隔天到這個月期限之間打卡都算這一期。請假不會免除每月定課。</p>
+        <div id="monthList"></div>
+        <button type="button" class="ghost sm" id="addMonth" style="margin-top:10px">＋ 新增每月定課</button></div>
+      <div class="set-group"><h3>計算規則</h3>`) +
+    `<div class="set-group"><h3>規則說明</h3><p class="hint" style="margin:0 0 6px">一行一條，會顯示在「回報紀錄」上面</p>
+      <textarea data-k="規則說明" rows="6">${esc(s["規則說明"] || "")}</textarea></div>`;
+  const taskRow = v => `<div class="task-row"><span class="task-no"></span><input class="task-in" maxlength="20" value="${esc(v)}" placeholder="例如：打拳"><button type="button" class="ghost sm" data-del-task>刪除</button></div>`;
+  const renumber = () => $("taskList").querySelectorAll(".task-no").forEach((el, i) => el.textContent = `${i + 1}.`);
+  $("taskList").innerHTML = (SETTINGS.items.length ? SETTINGS.items : [""]).map(taskRow).join("");
+  renumber();
+  $("addTask").onclick = () => {
+    $("taskList").insertAdjacentHTML("beforeend", taskRow(""));
+    renumber();
+    [...$("taskList").querySelectorAll(".task-in")].pop().focus();
+  };
+  $("taskList").onclick = e => { const b = e.target.closest("[data-del-task]"); if (b) { b.closest(".task-row").remove(); renumber(); } };
+  // 每月定課：名稱、每月幾號前、罰款
+  const monthRow = mi => `<div class="task-row month-row"><input class="m-name" maxlength="20" value="${esc(mi.name)}" placeholder="例如：痛的參解">
+    <span class="hint" style="white-space:nowrap">每月</span><input class="m-day" type="number" min="1" max="28" value="${mi.day}" style="width:4em;flex:none">
+    <span class="hint" style="white-space:nowrap">號前，罰</span><input class="m-fine" type="number" min="0" value="${mi.fine}" style="width:5em;flex:none">
+    <span class="hint" style="white-space:nowrap">從</span><input class="m-start" type="date" value="${esc(mi.start || "")}" style="width:auto;flex:none" title="這天以後的期限才開始算；空白＝照開始計算日">
+    <span class="hint" style="white-space:nowrap">起算</span>
+    <button type="button" class="ghost sm" data-del-month>刪除</button></div>`;
+  $("monthList").innerHTML = SETTINGS.monthly.map(monthRow).join("");
+  $("addMonth").onclick = () => {
+    $("monthList").insertAdjacentHTML("beforeend", monthRow({ name: "", day: 5, fine: SETTINGS.fine || 0 }));
+    [...$("monthList").querySelectorAll(".m-name")].pop().focus();
+  };
+  $("monthList").onclick = e => { const b = e.target.closest("[data-del-month]"); if (b) b.closest(".month-row").remove(); };
+  $("saveSettings").onclick = () => {
+    const settings = {};
+    $("adminSec").querySelectorAll("[data-k]").forEach(el => { settings[el.dataset.k] = el.value.trim(); });
+    // 項目名稱裡不能有分隔用的符號；重複的只留一個
+    const tasks = [...new Set([...$("taskList").querySelectorAll(".task-in")].map(i => i.value.replace(/[、,，\/]/g, " ").trim()).filter(Boolean))];
+    if (!tasks.length) return setMsg("secMsg", "定課內容至少要有一項", "err");
+    settings["任務名稱"] = tasks.join("、");
+    const mons = [...$("monthList").querySelectorAll(".month-row")].map(r => ({
+      name: r.querySelector(".m-name").value.replace(/[、,，\/|\n]/g, " ").trim(),
+      day: Math.min(28, Math.max(1, parseInt(r.querySelector(".m-day").value, 10) || 5)),
+      fine: Math.max(0, parseInt(r.querySelector(".m-fine").value, 10) || 0),
+      start: r.querySelector(".m-start").value,
+    })).filter(x => x.name);
+    if (mons.some(x => tasks.includes(x.name))) return setMsg("secMsg", "每月定課的名稱不能和每天的定課一樣", "err");
+    settings["每月定課"] = mons.map(x => `${x.name}|${x.day}|${x.fine}${x.start ? "|" + x.start : ""}`).join("\n");
+    saving(() => api({ action: "saveSettings", settings }));
+  };
+}
+
+// 通用表格編輯：一列一筆，可以新增、刪除、排序，按儲存整份寫回去
+function editor({ title, hint, tab, cols, rows, newRow, reorder, beforeSave, groupBy, sortKey, locked, cards }) {
+  const fmt = (c, v) => c.type === "date" ? normDate(v) : c.type === "month" ? normMonth(v) : (v || "");
+  $("adminSec").innerHTML = `<h2>${title}</h2>${hint ? `<p class="hint" style="margin-bottom:10px">${hint}</p>` : ""}
+    <div class="edit-actions" style="margin:0 0 10px"><button type="button" class="ghost" data-act="add">${cards ? "＋ 新增成員" : "＋ 新增一列"}</button><button type="button" data-act="save">儲存</button></div>
+    <p class="hint msg" id="secMsg" style="margin:0 0 8px"></p>
+    <div class="scroll"><table class="edit${cards ? " cards" : ""}"><thead><tr>${cols.map(c => `<th>${c.label}</th>`).join("")}<th></th></tr></thead><tbody></tbody></table></div>`;
+  const tb = $("adminSec").querySelector("tbody");
+  // locked：平常只顯示，按「修改」才能改那一列（新增的一列直接可以改）
+  const addRow = (r, editing) => {
+    const tr = document.createElement("tr"), lock = locked && !editing;
+    tr.innerHTML = cols.map((c, i) => `<td><input type="${c.type || "text"}" value="${esc(fmt(c, r[i]))}" ${c.list ? `list="${c.list}"` : ""} placeholder="${esc(c.ph || "")}" ${lock ? "disabled" : ""}></td>`).join("") +
+      `<td class="row-act">${lock ? `<button type="button" class="ghost sm" data-act="edit">修改</button>` : ""}${reorder ? `<button type="button" class="ghost sm" data-act="up" title="上移">↑</button> <button type="button" class="ghost sm" data-act="down" title="下移">↓</button> ` : ""}<button type="button" class="ghost sm" data-act="del" title="刪除" ${lock ? "hidden" : ""}>✕</button></td>`;
+    tb.appendChild(tr);
+    return tr;
+  };
+  if (groupBy) {
+    // 依月份分組，最新的月份在最上面
+    let last = null, alt = true;
+    const sk = sortKey || groupBy;   // 越近的越上面
+    (rows || []).map(r => ({ r, g: groupBy(r), s: sk(r) })).sort((a, b) => a.s < b.s ? 1 : a.s > b.s ? -1 : 0).forEach(({ r, g, s }) => {
+      if (g !== last) {
+        const h = document.createElement("tr");
+        h.className = "grp";
+        h.innerHTML = `<td colspan="${cols.length + 1}">${g ? `${g.slice(0, 4)} 年 ${+g.slice(5)} 月` : "沒有日期"}</td>`;
+        tb.appendChild(h);
+        last = g; alt = !alt;   // 每個月一種底色，換月份就換色
+      }
+      addRow(r).classList.toggle("alt", alt);
+    });
+  } else (rows || []).forEach(addRow);
+  $("adminSec").onclick = e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const tr = b.closest("tr"), act = b.dataset.act;
+    if (act === "add") {
+      const nr = addRow(newRow ? newRow() : [], true);
+      nr.classList.add("editing");
+      tb.prepend(nr);   // 新的一列放最上面（按鈕下面）
+      nr.scrollIntoView({ block: "center", behavior: "smooth" });
+      nr.querySelector("input").focus({ preventScroll: true });
+    }
+    else if (act === "edit") {
+      tr.querySelectorAll("input").forEach(i => i.disabled = false);
+      tr.classList.add("editing");
+      tr.querySelector('[data-act="del"]').hidden = false;
+      b.remove();
+      tr.querySelector("input").focus();
+    }
+    else if (act === "del") tr.remove();
+    else if (act === "up" && tr.previousElementSibling) tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+    else if (act === "down" && tr.nextElementSibling) tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+    else if (act === "save") {
+      let data = [...tb.rows].map(r => [...r.querySelectorAll("input")].map(i => i.value.trim())).filter(r => r[0]);
+      if (beforeSave) data = beforeSave(data);
+      saving(() => api({ action: "saveTab", tab, rows: data }));
+    }
+  };
+}
+const nameCol = { label: "名字", list: "memberNames" };
+function secMembers() {
+  // 只顯示名字；原本的加入／結束日期存檔時照舊保留，新增的人從今天開始算
+  const old = DATA["成員"] || [], seen = new Set();
+  editor({ title: "成員", tab: "成員", cards: true, rows: old.filter(r => !seen.has(r[0]) && seen.add(r[0])).map(r => [r[0]]), newRow: () => [""],
+    hint: "新增的人從今天開始算。要退出或休息請用「退出／休息」。",
+    cols: [{ label: "名字" }],
+    // 新加的人（畫面上在最上面）存檔時排到名單最後
+    beforeSave: names => {
+      const had = names.filter(([n]) => old.some(r => r[0] === n)), added = names.filter(([n]) => !old.some(r => r[0] === n));
+      return had.flatMap(([n]) => old.filter(r => r[0] === n)).concat(added.map(([n]) => [n, nowDay(), ""]));
+    } });
+}
+function secPauses() {
+  editor({ title: "退出／休息", tab: "退出休息", rows: DATA["退出休息"], newRow: () => ["", nowDay(), "", ""],
+    hint: "從「不計算開始日」起不計算；寫了回歸日期，那天起恢復計算。沒寫回歸日期＝退出（下個月名字會從表格拿掉）。",
+    cols: [nameCol, { label: "不計算開始日", type: "date" }, { label: "回歸日期", type: "date" }, { label: "原因", ph: "例如：出國" }] });
+}
+function secEx() {
+  const n = SETTINGS.exName || "免除";
+  // 原因只有管理員看得到：用管理員資料裡的完整紀錄（公開資料沒有原因，用它存檔會把原因洗掉）
+  editor({ title: n, tab: "免除", rows: (ADMIN && ADMIN.ex) || DATA["免除"], newRow: () => ["", "", "", ""], groupBy: r => normDate(r[1]).slice(0, 7), sortKey: r => normDate(r[1]) + normDate(r[2]), locked: true,
+    hint: `${n}期間不用做${esc(SETTINGS.task)}${SETTINGS.exBefore ? `（從第一天的前 ${SETTINGS.exBefore} 天開始）` : ""}。名字寫「全部」＝所有人。成員自己也可以在回報專區登記。原因只有管理員看得到。`,
+    cols: [{ ...nameCol, ph: "名字或「全部」" }, { label: "從幾號", type: "date" }, { label: "到幾號", type: "date" }, { label: "原因", ph: "例如：出差" }] });
+}
+function secOverrides() {
+  editor({ title: "手算調整", tab: "手算調整", rows: DATA["手算調整"], newRow: () => ["", nowDay().slice(0, 7), ""],
+    hint: `某人某個月的${esc(SETTINGS.fineName)}直接用這裡的金額（例如以前手算過的月份）。`,
+    cols: [nameCol, { label: "月份", type: "month" }, { label: "金額", type: "number" }] });
+}
+function secAdmins() {
+  editor({ title: "管理員", tab: "管理員", rows: (ADMIN.admins || []).map(a => [a]), newRow: () => [""],
+    hint: "這些 Email 可以收驗證碼登入管理頁。拿掉某人之後，他就不能再修改。",
+    cols: [{ label: "Email", type: "email", ph: "name@gmail.com" }] });
+}
+function secLog() {
+  const log = ADMIN.log || [];
+  $("adminSec").innerHTML = `<h2>修改紀錄</h2><p class="hint" style="margin-bottom:10px">最近 200 筆，只有管理員看得到。</p>` +
+    (log.length ? `<div class="scroll"><table><tr><th>時間</th><th>誰</th><th>動作</th><th>內容</th></tr>${log.map(r =>
+      `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td style="white-space:normal">${esc(r[3])}</td></tr>`).join("")}</table></div>` : `<p class="hint">還沒有紀錄</p>`);
+}
+
+// 回報管理：選一個人，看他這個月每一天的打卡明細（越近的越上面），可以刪除或補登
+let admPick = "";
+function secReports() {
+  const ym = $("month").value, names = MODEL.members.map(m => m.name);
+  const multi = SETTINGS.items.length > 1, ITEMS = SETTINGS.items;
+  // 回報算哪一項（沒寫項目的算第一項；寫了已經刪掉的項目就不列）
+  const MON = SETTINGS.monthly, useAll = multi || MON.length > 0;
+  const itemOfRow = r => { const it = String(r[4] || "").trim(); return MON.some(mi => mi.name === it) ? null : !multi || !it ? ITEMS[0] : ITEMS.includes(it) ? it : null; };
+  $("adminSec").innerHTML = `<h2>每個人的打卡紀錄（${ym.replace("-", " 年 ")} 月）</h2>
+    <p class="hint" style="margin-bottom:10px">選一個人看他每一天的狀況${multi ? "，每項定課一欄" : ""}。打錯的回報可以刪除，缺交的日子可以補登（補登不算遲交）。要看別的月份，改上面的「月份」。</p>
+    <div class="names" id="admNames">${names.map(n => `<button type="button" data-name="${esc(n)}" aria-pressed="${n === admPick}">${esc(n)}</button>`).join("")}</div>
+    <div id="admList" style="margin-top:14px"></div>
+    <p class="hint msg" id="secMsg"></p>`;
+  const S = SETTINGS;
+  const label = { ok: "✓ 已回報", miss: "✗ 缺交", late: "遲 遲交", free: `免 ${S.exName}`, now: "… 計算中", na: "· 不計算", nodata: "? 沒有資料" };
+  const listFor = n => {
+    const m = MODEL.members.find(x => x.name === n);
+    if (!m) { $("admList").innerHTML = ""; return; }
+    // 每項定課各自的明細，加上全部合計（手算調整蓋的是合計）
+    const per = {};
+    for (const it of ITEMS) per[it] = monthDetail(m, ym, multi ? MODELS[it] : MODEL, useAll);
+    const t = useAll ? monthAll(m, ym) : per[ITEMS[0]];
+    // 這個人這個月的每一筆回報，依「哪一項」「算哪一天」分好
+    const byDay = {};
+    for (const it of ITEMS) byDay[it] = {};
+    for (const r of DATA["回報"] || []) {
+      const it = itemOfRow(r);
+      if (String(r[1]).replace(/\s*[（(].*$/, "").trim() !== n || !it) continue;
+      const ts = parseDateTime(r[0]);
+      const day = normDate(r[2]) || (ts ? dayOf(ts.getTime()) : "");
+      if (day.slice(0, 7) === ym) (byDay[it][day] ||= []).push(r);
+    }
+    const cellOf = (it, d) => per[it].cells.find(c => c.d === d);
+    const days = monthDays(ym).filter(d => d <= MODEL.current || ITEMS.some(it => byDay[it][d] || cellOf(it, d)?.st === "free")).reverse();
+    const sym = { ok: "✓", miss: "✗", late: "遲", cov: "抵", free: "免", now: "…", na: "·", nodata: "?" };
+    const shortTs = s => { const p = parseDateTime(s); return p ? `${p.getMonth() + 1}/${p.getDate()} ${pad(p.getHours())}:${pad(p.getMinutes())}` : s; };
+    // 一格：狀態＋送出時間（可刪）＋補登
+    const cellHtml = (it, d) => {
+      const c = cellOf(it, d) || { st: "na" }, st = c.st === "cov" ? c.was : c.st, recs = byDay[it][d] || [];
+      const status = `<div><i class="c ${c.st}">${sym[c.st]}</i> ${esc((label[st] || "").replace(/^\S+ /, ""))}${c.st === "cov" ? "（免死抵掉）" : ""}</div>`;
+      const times = recs.map(r => `<div class="hint">${esc(shortTs(r[0]))}${r[3] && r[3] !== "已完成" ? `（${esc(r[3])}）` : ""}${r[1] !== n ? `（${esc(r[1])}）` : ""}
+        <button type="button" class="ghost sm" data-del='${esc(JSON.stringify([r[0], r[1], r[2], r[4] || ""]))}'>刪除</button></div>`).join("");
+      const canAdd = ["miss", "late", "cov", "nodata"].includes(c.st);   // 缺交、遲交的日子可以補登
+      return `<td style="white-space:normal">${status}${times}${canAdd ? `<button type="button" class="ghost sm" data-add="${d}" data-item="${esc(multi ? it : "")}" style="margin-top:4px">補登</button>` : ""}</td>`;
+    };
+    $("admList").innerHTML = `<div class="stats" style="margin-bottom:12px">${[
+        ["已回報", t.ok],
+        ...(multi ? ITEMS.map(it => [`${it}沒做`, per[it].missAll + per[it].lateAll]) : [["缺交", t.missAll], ["遲交", t.lateAll]]),
+        ...MON.map(mi => [mi.name, `${MSYM[t.monthly[mi.name]]} ${MTIP[t.monthly[mi.name]]}`]),
+        ["用免死抵掉", t.limit ? `${t.cov} / ${t.limit}` : "—"],
+        S.exName ? [S.exName, t.free] : null, [`本月${S.fineName}`, `$${t.owe}${t.manual ? "（手算）" : ""}`],
+      ].filter(Boolean).map(([k, v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v" style="font-size:1.1rem">${v}</div></div>`).join("")}</div>
+      <div class="scroll"><table class="edit"><tr><th>日期</th>${ITEMS.map(it => `<th>${multi ? esc(it) : "狀態"}</th>`).join("")}</tr>${days.map(d =>
+        `<tr><td style="white-space:nowrap">${md(d)}（${wkOf(d)}）</td>${ITEMS.map(it => cellHtml(it, d)).join("")}</tr>`).join("")}</table></div>` +
+      // 每月定課：這個月那一期
+      (MON.length ? `<h3 style="margin:18px 0 8px">每月定課</h3><div class="scroll"><table class="edit"><tr><th>定課</th><th>這期期限</th><th>狀態</th></tr>${MON.map(mi => {
+        const st = t.monthly[mi.name], due = monthlyDue(mi, ym), recs = monthlyRecs(n, mi.name, ym);
+        const times = recs.map(r => `<div class="hint">${esc(shortTs(r[0]))}${r[3] && r[3] !== "已完成" ? `（${esc(r[3])}）` : ""}
+          <button type="button" class="ghost sm" data-del='${esc(JSON.stringify([r[0], r[1], r[2], r[4] || ""]))}'>刪除</button></div>`).join("");
+        return `<tr><td>${esc(mi.name)}</td><td>${md(due)} 晚上 12 點</td><td style="white-space:normal"><div><i class="c ${st}">${MSYM[st]}</i> ${MTIP[st]}</div>${times}${st === "miss" ? `<button type="button" class="ghost sm" data-add="${due}" data-item="${esc(mi.name)}" style="margin-top:4px">補登</button>` : ""}</td></tr>`;
+      }).join("")}</table></div>` : "");
+  };
+  if (admPick) listFor(admPick);
+  $("admNames").onclick = e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    admPick = b.dataset.name;
+    $("admNames").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    setMsg("secMsg", "");
+    listFor(admPick);
+  };
+  $("admList").onclick = e => {
+    const del = e.target.closest("[data-del]"), add = e.target.closest("[data-add]");
+    if (del) {
+      const [ts, name, date, item] = JSON.parse(del.dataset.del);
+      if (!confirm(`確定刪除 ${name} ${ts}${item ? ` ${item}` : ""} 這筆回報？`)) return;
+      saving(() => api({ action: "deleteReport", ts, name, date, item }), "已刪除");
+    } else if (add) {
+      const date = add.dataset.add, item = add.dataset.item || "";
+      if (!confirm(`幫 ${admPick} 補登 ${md(date)}（${wkOf(date)}）${item}？`)) return;
+      saving(() => api({ action: "addReport", name: admPick, date, item }), `已補登 ${admPick} ${md(date)} ${item}`);
+    }
+  };
+}
+
+/* ---------- 總管理 ---------- */
+async function openOwner() {
+  $("ownerEmail").textContent = ME;
+  try {
+    const r = await api({ action: "listGroups" });
+    $("groupList").innerHTML = r.groups.length ? r.groups.map(g => `<div class="gitem"><b>${esc(g.name)}</b>
+      <span class="hint">（代碼 ${esc(g.id)}，${esc(g.created)} 建立）</span>
+      <div class="copy"><input readonly value="${esc(g.url)}"><button type="button" class="ghost sm" data-copy="${esc(g.url)}">複製</button></div>
+      <p class="hint"><a href="${esc(g.url)}" target="_blank" rel="noopener">開啟網站</a> · <a href="${esc(g.sheet)}" target="_blank" rel="noopener">資料試算表</a></p></div>`).join("")
+      : `<p class="hint">還沒有群組</p>`;
+  } catch (e) { $("groupList").innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
+}
+$("groupList").onclick = e => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = "已複製"; setTimeout(() => b.textContent = "複製", 1500); });
+};
+$("createBtn").onclick = async () => {
+  const name = $("newName").value.trim(), admins = $("newAdmins").value.trim();
+  if (!name || !admins) return setMsg("createMsg", "請填群組名稱和負責人 Email", "err");
+  $("createBtn").disabled = true;
+  setMsg("createMsg", "建立中…（大約 10 秒）");
+  try {
+    const r = await api({ action: "createGroup", name, admins });
+    setMsg("createMsg", `✅ 建立好了！網址：<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a><br>把網址給負責人，他用自己的 Email 登入「管理」頁就能設定成員和規則。`, "ok");
+    $("newName").value = ""; $("newAdmins").value = "";
+    openOwner();
+  } catch (e) { setMsg("createMsg", esc(e.message), "err"); }
+  finally { $("createBtn").disabled = false; }
+};
+$("ownerLogout").onclick = async () => { try { await api({ action: "logout" }); } catch (e) {} logoutLocal(); };
+
+/* ---------- 分頁 ---------- */
+function showTab(name) {
+  if (!document.querySelector(`[data-panel="${name}"]`)) name = "report";
+  document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== name);
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.body.classList.toggle("on-report", name === "report");
+  document.body.classList.toggle("on-daily", name === "daily");   // 定課切換鈕只在「回報紀錄」用得到
+  if (name === "admin") {
+    document.querySelector('[data-panel="admin"]').prepend($("loginCard"));
+    showLoginState();
+  }
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { history.replaceState(null, "", "#" + b.dataset.tab); showTab(b.dataset.tab); });
+window.onhashchange = () => showTab(location.hash.slice(1));
+$("month").onchange = () => { render(); if (TOKEN && adminSec === "reports" && !$("adminPanel").hidden) showSection("reports"); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && MODEL) updateReport(); });
+
+/* ---------- 開始 ---------- */
+if (OWNER_MODE) {
+  document.title = "打卡網站總管理";
+  $("title").textContent = "打卡網站總管理";
+  $("subtitle").textContent = "建立新群組、查看所有群組的網址";
+  $("ownerView").hidden = false;
+  $("ownerView").prepend($("loginCard"));
+  onLogin = openOwner;
+  showLoginState();
+} else if (!G) {
+  $("subtitle").textContent = "請使用群組的專屬網址打開（網址後面會有 ?g=群組代碼）。";
+} else {
+  $("groupView").hidden = false;
+  onLogin = openAdmin;
+  setKind("daily");
+  showTab(location.hash.slice(1));
+  load().then(ok => { if (ok) setKind(reportKind); });
+}
+
+// 瀏覽器會把網頁暫存最多 10 分鐘：打開時比對最新版，有更新就自動重新載入（每個版本只試一次）
+(async () => {
+  try {
+    const url = location.pathname;
+    const [cached, fresh] = await Promise.all([
+      fetch(url, { cache: "force-cache" }).then(r => r.text()),
+      fetch(url, { cache: "reload" }).then(r => r.text()),
+    ]);
+    if (cached === fresh) return;
+    const mark = String(fresh.length);
+    if (sessionStorage.getItem("reloadedFor") === mark) return;
+    sessionStorage.setItem("reloadedFor", mark);
+    location.reload();
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
